@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>絵文字ムードスピナー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body {
+    background: #0a0a14;
+    background-image:
+      radial-gradient(ellipse at top left, rgba(236, 72, 153, 0.18), transparent 50%),
+      radial-gradient(ellipse at bottom right, rgba(34, 211, 238, 0.18), transparent 50%),
+      radial-gradient(ellipse at center, rgba(168, 85, 247, 0.12), transparent 60%);
+    min-height: 100vh;
+    color: #f5f5f7;
+    font-family: system-ui, -apple-system, sans-serif;
+  }
+  .neon-title {
+    background: linear-gradient(90deg, #ff006e, #ffbe0b, #fb5607, #8338ec, #3a86ff, #06ffa5, #ff006e);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shine 6s linear infinite;
+  }
+  @keyframes shine { to { background-position: 200% center; } }
+  .wheel-wrap {
+    position: relative;
+    width: 320px;
+    height: 320px;
+    margin: 0 auto;
+  }
+  @media (min-width: 768px) {
+    .wheel-wrap { width: 400px; height: 400px; }
+  }
+  .wheel {
+    width: 100%;
+    height: 100%;
+    border-radius: 9999px;
+    position: relative;
+    transition: transform 4s cubic-bezier(0.17, 0.67, 0.21, 1);
+    box-shadow:
+      0 0 40px rgba(168, 85, 247, 0.5),
+      0 0 80px rgba(236, 72, 153, 0.3),
+      inset 0 0 30px rgba(0,0,0,0.4);
+    background: conic-gradient(
+      #ff006e 0deg 30deg,
+      #ff5400 30deg 60deg,
+      #ffbe0b 60deg 90deg,
+      #8ac926 90deg 120deg,
+      #06ffa5 120deg 150deg,
+      #3a86ff 150deg 180deg,
+      #8338ec 180deg 210deg,
+      #c77dff 210deg 240deg,
+      #ff5d8f 240deg 270deg,
+      #ffd60a 270deg 300deg,
+      #02c39a 300deg 330deg,
+      #ef476f 330deg 360deg
+    );
+    border: 4px solid #fff;
+  }
+  .emoji-on-wheel {
+    position: absolute;
+    top: 50%; left: 50%;
+    font-size: 1.5rem;
+    transform-origin: 0 0;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.6);
+    pointer-events: none;
+  }
+  @media (min-width: 768px) {
+    .emoji-on-wheel { font-size: 1.8rem; }
+  }
+  .wheel-center {
+    position: absolute;
+    inset: 35%;
+    border-radius: 9999px;
+    background: linear-gradient(135deg, #1a1a2e 0%, #0a0a14 100%);
+    border: 3px solid #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5rem;
+    z-index: 5;
+    box-shadow: inset 0 0 15px rgba(255,255,255,0.2);
+  }
+  .pointer {
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 18px solid transparent;
+    border-right: 18px solid transparent;
+    border-top: 28px solid #fff;
+    z-index: 10;
+    filter: drop-shadow(0 0 8px rgba(255,255,255,0.8));
+  }
+  .btn-neon {
+    background: linear-gradient(135deg, #ec4899 0%, #8b5cf6 50%, #06b6d4 100%);
+    color: white;
+    font-weight: 900;
+    box-shadow: 0 0 20px rgba(236, 72, 153, 0.6), 0 4px 12px rgba(0,0,0,0.5);
+    transition: all 0.2s;
+  }
+  .btn-neon:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 0 30px rgba(236, 72, 153, 0.8), 0 6px 16px rgba(0,0,0,0.6); }
+  .btn-neon:disabled { opacity: 0.5; cursor: not-allowed; }
+  .glass {
+    background: rgba(20, 20, 40, 0.6);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  .day-cell {
+    aspect-ratio: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5rem;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    position: relative;
+    font-size: 1.2rem;
+  }
+  .day-cell .day-num {
+    position: absolute;
+    top: 2px; left: 4px;
+    font-size: 0.6rem;
+    color: rgba(255,255,255,0.4);
+  }
+  .day-cell.today { border-color: #ec4899; box-shadow: 0 0 12px rgba(236,72,153,0.5); }
+  .day-cell.has-emoji { background: rgba(168,85,247,0.15); border-color: rgba(168,85,247,0.4); }
+  .result-glow {
+    animation: resultGlow 1s ease-out;
+  }
+  @keyframes resultGlow {
+    0% { transform: scale(0.5); opacity: 0; }
+    50% { transform: scale(1.2); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+</style>
+</head>
+<body>
+<div class="max-w-5xl mx-auto px-4 py-6">
+  <header class="text-center mb-6">
+    <h1 class="text-4xl md:text-5xl font-black neon-title mb-2">🎡 絵文字ムードスピナー</h1>
+    <p class="text-slate-400 text-sm">今日の気分を回して決める</p>
+  </header>
+
+  <main class="grid lg:grid-cols-2 gap-6">
+    <section class="glass rounded-2xl p-6">
+      <div class="wheel-wrap mb-6">
+        <div class="pointer" aria-hidden="true"></div>
+        <div id="wheel" class="wheel" role="img" aria-label="絵文字ルーレット">
+          <!-- emoji labels inserted by JS -->
+        </div>
+        <div id="centerEmoji" class="wheel-center" aria-live="polite">🎲</div>
+      </div>
+      <div class="text-center mb-4">
+        <button id="spinBtn" class="btn-neon px-10 py-4 rounded-xl text-lg" aria-label="ルーレットを回す">
+          🎯 スピン！
+        </button>
+      </div>
+      <div id="resultBox" class="text-center min-h-[60px]">
+        <div id="resultText" class="text-xl font-bold"></div>
+        <div id="resultActions" class="mt-2 flex gap-2 justify-center" style="display:none">
+          <button id="saveTodayBtn" class="px-4 py-2 rounded-lg bg-pink-600 hover:bg-pink-500 text-white text-sm font-bold" aria-label="今日の気分として保存">📝 今日の日記に保存</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="glass rounded-2xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-bold">📅 <span id="monthLabel">月間</span> ムードカレンダー</h2>
+        <div class="flex gap-1">
+          <button id="prevMonth" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-sm" aria-label="前の月">◀</button>
+          <button id="nextMonth" class="px-2 py-1 rounded bg-slate-700 hover:bg-slate-600 text-sm" aria-label="次の月">▶</button>
+        </div>
+      </div>
+      <div class="grid grid-cols-7 gap-1 text-center text-xs text-slate-400 mb-1">
+        <div>日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div>土</div>
+      </div>
+      <div id="calendar" class="grid grid-cols-7 gap-1"></div>
+      <div id="calEmpty" class="text-center text-slate-500 text-sm mt-4" style="display:none">
+        💡 まだ記録がありません。ルーレットを回して今日の気分を保存しましょう
+      </div>
+      <div class="mt-4 text-xs text-slate-400">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <span>記録: <span id="totalDays" class="text-white font-bold">0</span> 日</span>
+          <button id="clearAll" class="text-pink-400 hover:text-pink-300 underline" aria-label="全データを削除">全データ削除</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <section class="glass rounded-2xl p-6 mt-6">
+    <h2 class="text-lg font-bold mb-3">📊 月間トップ気分</h2>
+    <div id="topMoods" class="flex flex-wrap gap-3 text-sm"></div>
+    <div id="topEmpty" class="text-slate-500 text-sm">この月の記録がまだありません</div>
+  </section>
+
+  <footer class="text-center mt-6 text-slate-500 text-xs">
+    🌈 Neon Mood Spinner · 1 日 1 絵文字で気分を可視化
+  </footer>
+</div>
+
+<script>
+(function() {
+  'use strict';
+  const KEY = 'app-factory-emoji-mood-spinner-v1';
+  const EMOJIS = [
+    '😀','😢','😴','🔥','✨','🌈','🍕','🎮',
+    '😍','😡','😎','🤔','😭','🥳','😱','🤩',
+    '🌸','🌙','☀️','⚡','💖','💪','🍀','🎵',
+    '🍦','☕','🌊','🍣','🎨','📚','🏃','💤',
+    '🤗','😌','🙃','🥹'
+  ];
+
+  let state = {
+    log: {}, // 'YYYY-MM-DD' -> emoji
+    viewYear: 0,
+    viewMonth: 0
+  };
+  let currentResult = null;
+  let isSpinning = false;
+  let wheelRotation = 0;
+
+  function todayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
+
+  function load() {
+    try {
+      const s = localStorage.getItem(KEY);
+      if (s) {
+        const parsed = JSON.parse(s);
+        if (parsed.log) state.log = parsed.log;
+      }
+    } catch(e) {}
+    const d = new Date();
+    state.viewYear = d.getFullYear();
+    state.viewMonth = d.getMonth();
+  }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify({ log: state.log })); } catch(e) {}
+  }
+
+  function buildWheelEmojis() {
+    const wheel = document.getElementById('wheel');
+    const n = 12;
+    const radius = 130; // px from center for label
+    wheel.innerHTML = '';
+    for (let i = 0; i < n; i++) {
+      const angleDeg = i * (360/n) + (360/n)/2;
+      const angleRad = (angleDeg - 90) * Math.PI / 180;
+      const x = Math.cos(angleRad) * radius;
+      const y = Math.sin(angleRad) * radius;
+      const el = document.createElement('div');
+      el.className = 'emoji-on-wheel';
+      el.textContent = EMOJIS[i];
+      el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+      wheel.appendChild(el);
+    }
+  }
+
+  function spin() {
+    if (isSpinning) return;
+    isSpinning = true;
+    document.getElementById('spinBtn').disabled = true;
+    document.getElementById('resultActions').style.display = 'none';
+    document.getElementById('resultText').textContent = '';
+
+    // pick a random emoji from full EMOJIS list
+    const idx = Math.floor(Math.random() * EMOJIS.length);
+    const chosen = EMOJIS[idx];
+    currentResult = chosen;
+
+    // We map idx into the wheel's 12 visible slots: if idx >= 12, map by mod 12 (visual approx)
+    const wheelIdx = idx % 12;
+    // pointer is at top (12 o'clock). slot i is centered at angle i*30 + 15 (degrees clockwise from top before rotation)
+    // To land slot wheelIdx under pointer, wheel must rotate by -(wheelIdx*30+15) + multiple of 360
+    const targetAngle = -(wheelIdx*30 + 15);
+    const spins = 5 + Math.floor(Math.random()*3);
+    const newRot = Math.floor(wheelRotation / 360) * 360 + spins * 360 + targetAngle;
+    wheelRotation = newRot;
+    const wheel = document.getElementById('wheel');
+    wheel.style.transform = `rotate(${newRot}deg)`;
+
+    setTimeout(() => {
+      document.getElementById('centerEmoji').textContent = chosen;
+      document.getElementById('centerEmoji').classList.remove('result-glow');
+      void document.getElementById('centerEmoji').offsetWidth;
+      document.getElementById('centerEmoji').classList.add('result-glow');
+      document.getElementById('resultText').innerHTML = `今日の気分は <span class="text-3xl">${chosen}</span>`;
+      document.getElementById('resultActions').style.display = 'flex';
+      document.getElementById('spinBtn').disabled = false;
+      isSpinning = false;
+    }, 4050);
+  }
+
+  function saveToday() {
+    if (!currentResult) return;
+    const k = todayKey();
+    state.log[k] = currentResult;
+    save();
+    renderCalendar();
+    renderTop();
+    document.getElementById('resultText').innerHTML += ` <span class="text-emerald-400 text-sm">(保存しました)</span>`;
+  }
+
+  function renderCalendar() {
+    const y = state.viewYear, m = state.viewMonth;
+    document.getElementById('monthLabel').textContent = `${y}年 ${m+1}月`;
+    const first = new Date(y, m, 1);
+    const startDay = first.getDay();
+    const lastDay = new Date(y, m+1, 0).getDate();
+    const today = todayKey();
+    const cal = document.getElementById('calendar');
+    cal.innerHTML = '';
+    for (let i = 0; i < startDay; i++) {
+      const empty = document.createElement('div');
+      empty.className = 'day-cell';
+      empty.style.opacity = '0.2';
+      cal.appendChild(empty);
+    }
+    for (let d = 1; d <= lastDay; d++) {
+      const key = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+      const cell = document.createElement('div');
+      cell.className = 'day-cell';
+      if (key === today) cell.classList.add('today');
+      const num = document.createElement('span');
+      num.className = 'day-num';
+      num.textContent = d;
+      cell.appendChild(num);
+      if (state.log[key]) {
+        cell.classList.add('has-emoji');
+        const em = document.createElement('span');
+        em.textContent = state.log[key];
+        cell.appendChild(em);
+        cell.title = `${key}: ${state.log[key]}`;
+        cell.setAttribute('aria-label', `${d}日 ${state.log[key]}`);
+      } else {
+        cell.setAttribute('aria-label', `${d}日 記録なし`);
+      }
+      cal.appendChild(cell);
+    }
+    const totalCount = Object.keys(state.log).length;
+    document.getElementById('totalDays').textContent = totalCount;
+    document.getElementById('calEmpty').style.display = totalCount === 0 ? 'block' : 'none';
+  }
+
+  function renderTop() {
+    const y = state.viewYear, m = state.viewMonth;
+    const prefix = `${y}-${String(m+1).padStart(2,'0')}-`;
+    const counts = {};
+    Object.entries(state.log).forEach(([k,v]) => {
+      if (k.startsWith(prefix)) counts[v] = (counts[v]||0) + 1;
+    });
+    const sorted = Object.entries(counts).sort((a,b)=>b[1]-a[1]).slice(0,8);
+    const c = document.getElementById('topMoods');
+    if (sorted.length === 0) {
+      c.innerHTML = '';
+      document.getElementById('topEmpty').style.display = 'block';
+    } else {
+      document.getElementById('topEmpty').style.display = 'none';
+      c.innerHTML = sorted.map(([e,n]) =>
+        `<div class="bg-slate-800/60 px-3 py-2 rounded-lg flex items-center gap-2 border border-slate-700">
+          <span class="text-2xl">${e}</span>
+          <span class="font-bold text-pink-300">${n}</span><span class="text-slate-400 text-xs">日</span>
+        </div>`
+      ).join('');
+    }
+  }
+
+  document.getElementById('spinBtn').addEventListener('click', spin);
+  document.getElementById('saveTodayBtn').addEventListener('click', saveToday);
+  document.getElementById('prevMonth').addEventListener('click', () => {
+    state.viewMonth--;
+    if (state.viewMonth < 0) { state.viewMonth = 11; state.viewYear--; }
+    renderCalendar(); renderTop();
+  });
+  document.getElementById('nextMonth').addEventListener('click', () => {
+    state.viewMonth++;
+    if (state.viewMonth > 11) { state.viewMonth = 0; state.viewYear++; }
+    renderCalendar(); renderTop();
+  });
+  document.getElementById('clearAll').addEventListener('click', () => {
+    if (!confirm('全ての気分記録を削除しますか？')) return;
+    state.log = {}; save(); renderCalendar(); renderTop();
+  });
+
+  load();
+  buildWheelEmojis();
+  renderCalendar();
+  renderTop();
+})();
+</script>
+</body>
+</html>
